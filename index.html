@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自然探險家 - 四年級戳戳樂複習遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f0fdf4; /* Light green background */
+        }
+        .punch-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 0.5rem;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        @media (max-width: 640px) {
+            .punch-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+        .punch-cell {
+            aspect-ratio: 1 / 1;
+            background-color: #fca5a5; /* Reddish cover */
+            border: 2px dashed #b91c1c;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #7f1d1d;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+        .punch-cell:hover {
+            transform: scale(1.05);
+            background-color: #f87171;
+        }
+        .punch-cell.punched {
+            background-color: #e5e7eb; /* Gray inner */
+            border: 2px solid #9ca3af;
+            color: #4b5563;
+            cursor: default;
+            transform: none;
+            box-shadow: inset 2px 2px 5px rgba(0,0,0,0.1);
+        }
+        .punch-cell.punched::before {
+             content: "✓";
+             position: absolute;
+             font-size: 2rem;
+             color: #10b981; /* Green check */
+        }
+        .punch-cell.punched.wrong::before {
+             content: "✗";
+             color: #ef4444; /* Red cross */
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 50;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background-color: #fff;
+            margin: 10% auto;
+            padding: 2rem;
+            border-radius: 1rem;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            position: relative;
+            animation: slideIn 0.3s ease-out forwards;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        /* Options Styling */
+        .option-btn {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            background-color: #f3f4f6;
+            border: 2px solid #e5e7eb;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1.1rem;
+        }
+        .option-btn:hover {
+            background-color: #e0e7ff;
+            border-color: #818cf8;
+        }
+        .option-btn.selected {
+            background-color: #c7d2fe;
+            border-color: #4f46e5;
+        }
+        
+        .hint-box {
+            display: none;
+            background-color: #fef08a;
+            border-left: 4px solid #eab308;
+            padding: 1rem;
+            margin-top: 1rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            color: #854d0e;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-10">
+
+    <header class="bg-teal-600 text-white p-6 shadow-md text-center">
+        <h1 class="text-3xl md:text-4xl font-extrabold mb-2">🦋 自然探險家：戳戳樂大挑戰 ☀️</h1>
+        <p class="text-teal-100 text-lg">四年級自然 - 昆蟲的世界 ＆ 能量與自然資源</p>
+        <div class="mt-4 flex justify-center gap-4 text-sm font-semibold">
+            <span class="bg-teal-700 px-3 py-1 rounded-full">已戳開：<span id="progress-count">0</span> / 40</span>
+            <span class="bg-teal-700 px-3 py-1 rounded-full">得分：<span id="score-display">0</span></span>
+        </div>
+    </header>
+
+    <main class="container mx-auto mt-8 px-4">
+        <div class="text-center mb-6">
+            <p class="text-gray-700 text-lg">點擊下面的格子，回答問題來收集探險積分吧！</p>
+        </div>
+        <div id="game-grid" class="punch-grid">
+            <!-- JavaScript will populate 40 cells here -->
+        </div>
+    </main>
+
+    <div id="question-modal" class="modal">
+        <div class="modal-content border-t-8 border-teal-500">
+            <div class="flex justify-between items-start mb-4">
+                <h2 class="text-xl font-bold text-gray-800">第 <span id="q-number">1</span> 題</h2>
+                <span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded border border-blue-400" id="q-category">分類</span>
+            </div>
+            
+            <p id="q-text" class="text-lg text-gray-700 mb-6 font-medium tracking-wide"></p>
+            
+            <div id="q-options" class="mb-6">
+                <!-- Options injected by JS -->
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
+                <button id="btn-hint" class="flex items-center gap-2 text-yellow-600 hover:text-yellow-700 font-semibold transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                    需要提示嗎？
+                </button>
+                <button id="btn-submit" class="bg-teal-500 hover:bg-teal-600 text-white px-8 py-2 rounded-full font-bold shadow-lg transform transition-transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
+                    確認送出
+                </button>
+            </div>
+
+            <div id="hint-container" class="hint-box mt-4">
+                <strong class="block mb-1">💡 探險提示：</strong>
+                <span id="hint-text"></span>
+            </div>
+
+            <div id="feedback-overlay" class="hidden absolute inset-0 bg-white bg-opacity-90 flex flex-col items-center justify-center rounded-xl z-10">
+                <div id="feedback-icon" class="text-6xl mb-4"></div>
+                <h3 id="feedback-title" class="text-2xl font-bold mb-2"></h3>
+                <p id="feedback-desc" class="text-gray-600 text-center px-6 mb-6"></p>
+                <button id="btn-close-modal" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-full font-bold shadow">
+                    繼續探險
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="report-modal" class="modal">
+        <div class="modal-content border-t-8 border-yellow-500 text-center">
+            <h1 class="text-4xl font-extrabold text-yellow-600 mb-2">🎉 恭喜過關！ 🎉</h1>
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">恭喜成為自然探險家</h2>
+            
+            <div class="bg-gray-100 rounded-lg p-6 mb-6 shadow-inner">
+                <div class="grid grid-cols-2 gap-4 text-lg">
+                    <div class="text-right font-semibold text-gray-600">完成題數：</div>
+                    <div class="text-left font-bold text-blue-600">40 / 40</div>
+                    
+                    <div class="text-right font-semibold text-gray-600">答對題數：</div>
+                    <div class="text-left font-bold text-green-600" id="report-correct">0</div>
+                    
+                    <div class="text-right font-semibold text-gray-600">使用提示次數：</div>
+                    <div class="text-left font-bold text-yellow-600" id="report-hints">0</div>
+                    
+                    <div class="text-right font-semibold text-gray-600">總得分：</div>
+                    <div class="text-left font-bold text-red-600 text-2xl" id="report-score">0</div>
+                </div>
+            </div>
+
+            <!-- 迷思概念診斷區塊 -->
+            <div id="weakness-section" class="mb-6 text-left hidden">
+                <h3 class="text-xl font-bold text-red-500 mb-2 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                    發現迷思概念
+                </h3>
+                <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <p class="text-sm text-red-700 font-semibold mb-2">根據作答結果，你對以下主題還有些不熟悉，建議多複習喔：</p>
+                    <ul id="weakness-list" class="list-disc list-inside text-gray-800 space-y-1 font-medium"></ul>
+                </div>
+            </div>
+
+            <!-- 重點整理複習區塊 -->
+            <div id="review-section" class="mb-8 text-left">
+                <h3 class="text-xl font-bold text-teal-600 mb-2 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                    專屬重點整理小秘笈
+                </h3>
+                <div id="review-content" class="bg-teal-50 border border-teal-200 rounded-lg p-4 text-sm text-gray-800 space-y-3 shadow-inner">
+                    <!-- 動態載入重點內容 -->
+                </div>
+            </div>
+            
+            <p class="text-gray-600 mb-8 font-bold" id="report-message"></p>
+            
+            <button onclick="location.reload()" class="bg-gradient-to-r from-teal-400 to-blue-500 hover:from-teal-500 hover:to-blue-600 text-white px-8 py-3 rounded-full font-bold shadow-lg transform transition-transform hover:scale-105">
+                再玩一次，挑戰滿分！
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 四年級 100 題專屬題庫
+        const questionsData = [
+            // --- 昆蟲特徵與棲地 (12題) ---
+            { id: 1, type: "choice", category: "昆蟲特徵", text: "大部分有幾隻腳的小動物，我們稱為昆蟲？", options: ["四隻", "六隻", "八隻", "十隻"], answer: 1, hint: "昆蟲的腳數量是固定的，蜘蛛有八隻腳所以不是昆蟲。" },
+            { id: 2, type: "tf", category: "昆蟲特徵", text: "昆蟲的身體可以分為頭部、胸部和腹部三個部分。", options: ["對", "錯"], answer: 0, hint: "這是判斷是不是昆蟲的重要特徵喔。" },
+            { id: 3, type: "choice", category: "昆蟲特徵", text: "昆蟲的六隻腳，長在身體的哪一個部位？", options: ["頭部", "胸部", "腹部", "尾部"], answer: 1, hint: "腳都集中在身體中間的那個區塊。" },
+            { id: 4, type: "tf", category: "昆蟲特徵", text: "昆蟲的觸角是長在胸部上面的。", options: ["錯", "對"], answer: 0, hint: "觸角是用來感覺的，就像天線一樣，長在最前面的『頭部』。" },
+            { id: 5, type: "choice", category: "昆蟲特徵", text: "水黽這種昆蟲，最常生活在哪種環境中？", options: ["樹幹上", "泥土裡", "水池上", "高空中"], answer: 2, hint: "牠們會在水面上滑行。" },
+            { id: 6, type: "tf", category: "昆蟲特徵", text: "獨角仙大多生活在花叢附近吸食花蜜。", options: ["錯", "對"], answer: 0, hint: "獨角仙喜歡吸食樹汁，所以大多在『樹幹』上。蜜蜂和蝴蝶才在花叢附近。" },
+            { id: 7, type: "choice", category: "昆蟲特徵", text: "要描述昆蟲的位置時，最好用一個什麼樣的物體當作「參考體」？", options: ["會移動的小狗", "明顯且固定的物體", "天上的雲朵", "飛來飛去的鳥"], answer: 1, hint: "參考體不能亂跑，不然就找不到昆蟲在哪了。" },
+            { id: 8, type: "tf", category: "昆蟲特徵", text: "描述位置時，只要說出方位（例如：東邊）就好，不需要說出距離。", options: ["錯", "對"], answer: 0, hint: "要說出『方位』加上『距離』才準確喔！" },
+            { id: 9, type: "choice", category: "昆蟲特徵", text: "蜜蜂和蝴蝶最容易在哪種環境中被發現？", options: ["水池裡", "花叢附近", "枯木底下", "沙漠中"], answer: 1, hint: "因為牠們的主食是花蜜和花粉。" },
+            { id: 10, type: "tf", category: "昆蟲特徵", text: "只要有翅膀會飛的小動物，全部都是昆蟲。", options: ["錯", "對"], answer: 0, hint: "蝙蝠會飛但牠是哺乳類，鳥類會飛但牠們也不是昆蟲喔！" },
+            { id: 11, type: "choice", category: "昆蟲特徵", text: "用來辨認昆蟲的兩大特徵是？", options: ["有翅膀、會吐絲", "身體分頭胸腹三部、有六隻腳", "會游泳、有殼", "有八隻腳、會結網"], answer: 1, hint: "這是昆蟲的基本定義。" },
+            { id: 12, type: "tf", category: "昆蟲特徵", text: "生活在不同環境的昆蟲，因為習性不同，吃的食物也不一樣。", options: ["對", "錯"], answer: 0, hint: "水裡的吃小蟲，樹上的吸樹汁，花叢的吸花蜜。" },
+
+            // --- 昆蟲構造與適應 (26題) ---
+            { id: 13, type: "choice", category: "昆蟲構造", text: "蝴蝶利用什麼構造來吸食花蜜？", options: ["咀嚼式口器", "吸管狀的口器", "粗壯的後腳", "前腳的鐮刀"], answer: 1, hint: "像我們喝飲料用的吸管一樣。" },
+            { id: 14, type: "tf", category: "昆蟲構造", text: "蚱蜢擁有粗壯的後腳，主要是為了方便在水中游泳。", options: ["錯", "對"], answer: 0, hint: "粗壯的後腳像彈簧一樣，是用來『跳躍』的。" },
+            { id: 15, type: "choice", category: "昆蟲構造", text: "獨角仙的雄蟲頭上有角，這個角的主要功能是什麼？", options: ["挖土", "打門爭取交配權", "切斷樹枝", "捕捉獵物"], answer: 1, hint: "雄性獨角仙為了爭奪女朋友會互相打架。" },
+            { id: 16, type: "tf", category: "昆蟲構造", text: "龍蝨具有扁平多毛的後腳，這能幫助牠們在水中划水游泳。", options: ["對", "錯"], answer: 0, hint: "就像船槳一樣的構造。" },
+            { id: 17, type: "choice", category: "昆蟲構造", text: "螳螂的前腳長得很像什麼，用來捕食獵物？", options: ["掃把", "吸管", "鐮刀", "夾子"], answer: 2, hint: "農夫割草用的銳利工具。" },
+            { id: 18, type: "tf", category: "昆蟲構造", text: "蜜蜂頭上的觸角，主要功能是用來攻擊敵人的。", options: ["錯", "對"], answer: 0, hint: "觸角是用來『尋找蜜源』和感覺環境的喔！" },
+            { id: 19, type: "choice", category: "昆蟲構造", text: "鍬形蟲具有哪一種口器，可以用來咬碎食物？", options: ["吸管狀口器", "咀嚼式的口器", "刺吸式口器", "舔吸式口器"], answer: 1, hint: "就像人類用牙齒把食物咬爛一樣。" },
+            { id: 20, type: "tf", category: "昆蟲構造", text: "捲葉象鼻蟲會利用口器和腳，幫助捲築葉巢產卵。", options: ["對", "錯"], answer: 0, hint: "牠們是很厲害的建築師，會把葉子捲成搖籃。" },
+            { id: 21, type: "choice", category: "昆蟲構造", text: "螽斯(紡織娘)是利用身體的哪兩個部位摩擦，發出聲音來求偶？", options: ["前腳和後腳", "後腳與翅膀", "觸角和頭部", "肚子和葉子"], answer: 1, hint: "像拉小提琴一樣摩擦發聲。" },
+            { id: 22, type: "tf", category: "昆蟲構造", text: "螢火蟲的腹部有發光器，發光的主要目的是為了能發光吸引異性。", options: ["對", "錯"], answer: 0, hint: "一閃一閃的亮光是牠們求偶的暗號。" },
+            { id: 23, type: "choice", category: "昆蟲構造", text: "鳳蝶幼蟲身體是綠色的，這有什麼功能？", options: ["比較好看", "隱藏在綠葉中", "吸收太陽能", "警告敵人有毒"], answer: 1, hint: "和葉子一樣的顏色，讓小鳥找不到牠們。" },
+            { id: 24, type: "tf", category: "昆蟲構造", text: "「葉脩」的身體也是綠色，外形長得像葉子，是為了隱身在綠葉中躲避天敵。", options: ["對", "錯"], answer: 0, hint: "這是非常厲害的偽裝術(保護色)。" },
+            { id: 25, type: "choice", category: "昆蟲構造", text: "有一種昆蟲身上的花紋和樹皮很像，停在樹幹上不易被發現，牠是？", options: ["扁椿象", "獨角仙", "水黽", "蝴蝶"], answer: 0, hint: "扁扁的，顏色像樹皮的昆蟲。" },
+            { id: 26, type: "tf", category: "昆蟲構造", text: "枯葉蝶停下來時，外形和枯葉很像，讓人找不到牠們。", options: ["對", "錯"], answer: 0, hint: "牠的翅膀合起來就像一片乾燥的枯樹葉。" },
+            { id: 27, type: "choice", category: "昆蟲構造", text: "獨角仙腳的前端有什麼構造，可以幫助牠們在樹幹上爬行？", options: ["吸盤", "鉤爪", "蹼", "毛刷"], answer: 1, hint: "尖尖的像小鉤子，可以勾住樹皮。" },
+            { id: 28, type: "tf", category: "昆蟲構造", text: "不同昆蟲有不同的身體構造，都是為了幫助牠們生長、繁殖和適應環境。", options: ["對", "錯"], answer: 0, hint: "自然界動物的外形都和牠們的生活方式有關。" },
+            { id: 29, type: "choice", category: "昆蟲構造", text: "蝴蝶用來「飛行」的身體構造是什麼？", options: ["觸角", "翅膀", "尾巴", "六隻腳"], answer: 1, hint: "長在胸部上方，可以拍打飛行的器官。" },
+            { id: 30, type: "tf", category: "昆蟲構造", text: "竹節蟲長得很像樹枝，這是一種偽裝，讓鳥類不容易發現牠。", options: ["對", "錯"], answer: 0, hint: "看起來就像一根細細的竹子或樹枝。" },
+            { id: 31, type: "choice", category: "昆蟲構造", text: "具有保護色或偽裝行為的昆蟲，主要是為了？", options: ["吸引配偶", "躲避天敵", "尋找水源", "保持溫暖"], answer: 1, hint: "不要被吃掉是最重要的事情。" },
+            { id: 32, type: "tf", category: "昆蟲構造", text: "所有昆蟲的口器長得都一模一樣。", options: ["錯", "對"], answer: 0, hint: "蝴蝶是管狀、鍬形蟲是咀嚼式，長得完全不一樣喔。" },
+            { id: 33, type: "choice", category: "昆蟲構造", text: "利用後腳與翅膀摩擦發出聲音來求偶的昆蟲是？", options: ["蝴蝶", "水黽", "螢火蟲", "螽斯(紡織娘)"], answer: 3, hint: "夏夜草叢裡常常聽到牠們的叫聲。" },
+            { id: 34, type: "tf", category: "昆蟲構造", text: "螢火蟲發光的地方位在胸部。", options: ["錯", "對"], answer: 0, hint: "螢火蟲的發光器是長在最後面的『腹部』。" },
+            { id: 35, type: "choice", category: "昆蟲構造", text: "哪一種昆蟲因為外形像一片綠葉而得名？", options: ["竹節蟲", "枯葉蝶", "葉脩", "扁椿象"], answer: 2, hint: "名字裡有一個「葉」字。" },
+            { id: 36, type: "tf", category: "昆蟲構造", text: "螳螂靠著像鐮刀的前腳，可以用來吸食花蜜。", options: ["錯", "對"], answer: 0, hint: "鐮刀腳是用來『捕食獵物』(抓蟲吃)的。" },
+            { id: 37, type: "choice", category: "昆蟲構造", text: "鍬形蟲吃東西的方式是？", options: ["用吸管吸", "用牙齒咀嚼咬碎", "用前腳抓來吞", "用舌頭舔"], answer: 1, hint: "牠有強壯的咀嚼式口器。" },
+            { id: 38, type: "tf", category: "昆蟲構造", text: "龍蝨後腳扁平且多毛，是為了適應水中生活所演化出來的。", options: ["對", "錯"], answer: 0, hint: "這樣的構造推水(划水)的阻力才夠大。" },
+
+            // --- 昆蟲成長與變態 (12題) ---
+            { id: 39, type: "choice", category: "昆蟲成長", text: "昆蟲成長過程經過卵、幼蟲、蛹、成蟲四個階段，稱為什麼？", options: ["不完全變態", "完全變態", "部分變態", "無變態"], answer: 1, hint: "經歷了四個完整的變化階段。" },
+            { id: 40, type: "tf", category: "昆蟲成長", text: "「不完全變態」的昆蟲，成長過程沒有經過「蛹」的階段。", options: ["對", "錯"], answer: 0, hint: "牠們從卵孵化出來就叫若蟲，長大變成年蟲，少了結蛹的過程。" },
+            { id: 41, type: "choice", category: "昆蟲成長", text: "下列哪一種昆蟲屬於「完全變態」？", options: ["蟋蟀", "獨角仙", "棉桿竹節蟲", "螳螂"], answer: 1, hint: "牠的幼蟲叫雞母蟲，長大會結一個蛹。" },
+            { id: 42, type: "tf", category: "昆蟲成長", text: "臺灣紋白蝶在成長的過程中，幼蟲和成蟲的外形長得非常相似。", options: ["錯", "對"], answer: 0, hint: "紋白蝶是完全變態，幼蟲(毛毛蟲)和成蟲(蝴蝶)長得差非常多！" },
+            { id: 43, type: "choice", category: "昆蟲成長", text: "「不完全變態」的成長階段依序是什麼？", options: ["卵→幼蟲→蛹→成蟲", "卵→若蟲→成蟲", "卵→蛹→成蟲", "若蟲→卵→成蟲"], answer: 1, hint: "只有三個階段，小時候叫做若蟲。" },
+            { id: 44, type: "tf", category: "昆蟲成長", text: "蟋蟀和棉桿竹節蟲都屬於「不完全變態」的昆蟲。", options: ["對", "錯"], answer: 0, hint: "牠們小時候長得就跟長大很像了，只是翅膀還沒長好。" },
+            { id: 45, type: "choice", category: "昆蟲成長", text: "區分完全變態和不完全變態，最主要是看有沒有哪一個階段？", options: ["卵期", "幼蟲期", "蛹期", "成蟲期"], answer: 2, hint: "一個靜止不動，正在身體大改造的時期。" },
+            { id: 46, type: "tf", category: "昆蟲成長", text: "不完全變態的昆蟲，若蟲和成蟲的外形長得很相似。", options: ["對", "錯"], answer: 0, hint: "像小蟋蟀和大蟋蟀長相差不多。" },
+            { id: 47, type: "choice", category: "昆蟲成長", text: "毛毛蟲結蛹後變成美麗的蝴蝶，這種成長過程稱作？", options: ["完全變態", "不完全變態", "蛻皮", "羽化"], answer: 0, hint: "有經過卵、幼、蛹、成蟲四階段。" },
+            { id: 48, type: "tf", category: "昆蟲成長", text: "獨角仙的幼蟲（雞母蟲）和長大後的獨角仙外形差異很大。", options: ["對", "錯"], answer: 0, hint: "完全變態的昆蟲，小時候和長大模樣大不相同。" },
+            { id: 49, type: "choice", category: "昆蟲成長", text: "在不完全變態中，孵化出來尚未長出翅膀的小昆蟲稱為什麼？", options: ["蛹", "幼蟲", "若蟲", "毛蟲"], answer: 2, hint: "這個名詞專門用在不完全變態的小蟲身上。" },
+            { id: 50, type: "tf", category: "昆蟲成長", text: "螳螂也是一種不完全變態的昆蟲。", options: ["對", "錯"], answer: 0, hint: "小螳螂剛生出來就像是一隻迷你的大螳螂了。" },
+
+            // --- 昆蟲與人類 (10題) ---
+            { id: 51, type: "choice", category: "昆蟲與人類", text: "蜜蜂在自然界中可以幫忙植物做什麼事？", options: ["吃掉植物", "傳播花粉幫助繁殖", "把植物毒死", "幫植物澆水"], answer: 1, hint: "蜜蜂在花朵間採蜜時，身上會沾滿黃黃的花粉。" },
+            { id: 52, type: "tf", category: "昆蟲與人類", text: "糞金龜(推糞蟲)可以分解動物的排泄物，是自然界的清道夫。", options: ["對", "錯"], answer: 0, hint: "牠們會把大便滾成圓球帶回家吃。" },
+            { id: 53, type: "choice", category: "昆蟲與人類", text: "下列哪一項是昆蟲對人類「有益」的關係？", options: ["傳播疾病", "啃食農作物", "提供衣服原料(如蠶絲)", "咬傷人類"], answer: 2, hint: "蠶寶寶吐的絲可以做成漂亮的衣服。" },
+            { id: 54, type: "tf", category: "昆蟲與人類", text: "所有的昆蟲都是害蟲，都會啃食植物或傳播疾病。", options: ["錯", "對"], answer: 0, hint: "蜜蜂、糞金龜、蠶寶寶等都是對人類和自然很有幫助的益蟲喔。" },
+            { id: 55, type: "choice", category: "昆蟲與人類", text: "人類生活中有許多物品的發明，靈感來自於昆蟲的外形或行為，這叫什麼？", options: ["化學實驗", "發明創作靈感(仿生學)", "考古學", "魔法"], answer: 1, hint: "觀察昆蟲後模仿牠們的優點來做工具。" },
+            { id: 56, type: "tf", category: "昆蟲與人類", text: "昆蟲是世界上數量最多的動物，種類超過一百萬種。", options: ["對", "錯"], answer: 0, hint: "昆蟲是地球上最強大、數量最龐大的家族。" },
+            { id: 57, type: "choice", category: "昆蟲與人類", text: "如果大量砍伐森林、過度使用農藥，會對昆蟲造成什麼影響？", options: ["昆蟲會變大", "昆蟲會變聰明", "破壞棲地讓昆蟲面臨生存危機", "昆蟲會長出人類的手"], answer: 2, hint: "沒有家也沒有乾淨食物，昆蟲就會死掉。" },
+            { id: 58, type: "tf", category: "昆蟲與人類", text: "如果沒有了昆蟲，對環境和其他生物完全不會有影響。", options: ["錯", "對"], answer: 0, hint: "很多植物會無法結果，很多吃蟲的鳥類也會餓死！" },
+            { id: 59, type: "choice", category: "昆蟲與人類", text: "有些昆蟲(如蝗蟲、菜蟲)以植物為食物，如果數量太多，對人類會有什麼影響？", options: ["空氣變好", "造成農作物傷害(蟲害)", "天氣變熱", "沒有影響"], answer: 1, hint: "農夫種的菜都被吃光光了。" },
+            { id: 60, type: "tf", category: "昆蟲與人類", text: "蚊子會叮咬人類，這是昆蟲會「傳播疾病」的一個例子。", options: ["對", "錯"], answer: 0, hint: "蚊子可能傳染登革熱等疾病。" },
+
+            // --- 能量種類 (12題) ---
+            { id: 61, type: "choice", category: "能量種類", text: "帶給地球光和熱，是地球上主要能量來源的是什麼？", options: ["月亮", "火山", "太陽", "北極星"], answer: 2, hint: "白天出來照亮地球的那顆恆星。" },
+            { id: 62, type: "tf", category: "能量種類", text: "「能量」看不見、摸不到，也不具有重量。", options: ["對", "錯"], answer: 0, hint: "它是一種能讓物體運作或改變的能力。" },
+            { id: 63, type: "choice", category: "能量種類", text: "讓白天變得明亮，讓植物生長的能量是？", options: ["熱能", "光能", "動能", "聲能"], answer: 1, hint: "眼睛看得到的明亮感覺。" },
+            { id: 64, type: "tf", category: "能量種類", text: "太陽的「熱能」會使冰淇淋加速融化。", options: ["對", "錯"], answer: 0, hint: "溫度升高就是熱能的作用。" },
+            { id: 65, type: "choice", category: "能量種類", text: "揮動球棒把棒球擊飛，這是利用了哪一種能量？", options: ["熱能", "聲能", "光能", "動能"], answer: 3, hint: "有『移動』、動作的能量。" },
+            { id: 66, type: "tf", category: "能量種類", text: "風吹起風箏，或是水流使水車轉動，這些都是「聲能」的例子。", options: ["錯", "對"], answer: 0, hint: "有物體在移動，所以是『動能』。" },
+            { id: 67, type: "choice", category: "能量種類", text: "讓毛根產生振動而移動的能量是？", options: ["熱能", "聲能", "光能", "動能"], answer: 1, hint: "對著紙杯大吼，毛根會跳舞，因為聲音會產生振動。" },
+            { id: 68, type: "tf", category: "能量種類", text: "可以讓物體運作或改變的能力，我們稱為「能量」。", options: ["對", "錯"], answer: 0, hint: "這是能量在科學上的定義。" },
+            { id: 69, type: "choice", category: "能量種類", text: "把食物放在瓦斯爐上煮熟，主要是利用瓦斯燃燒產生的什麼能量？", options: ["光能", "動能", "熱能", "聲能"], answer: 2, hint: "讓食物的溫度升高變熟。" },
+            { id: 70, type: "tf", category: "能量種類", text: "太陽同時提供了「光能」和「熱能」給地球。", options: ["對", "錯"], answer: 0, hint: "白天很亮也很溫暖。" },
+            { id: 71, type: "choice", category: "能量種類", text: "唱歌時聲帶會振動，這是哪一種能量的表現？", options: ["聲能", "熱能", "光能", "水能"], answer: 0, hint: "跟耳朵聽到的有關。" },
+            { id: 72, type: "tf", category: "能量種類", text: "腳踏車在路上行駛，是靠著光能前進的。", options: ["錯", "對"], answer: 0, hint: "人踩踏板產生的是『動能』。" },
+
+            // --- 能源與燃料 (13題) ---
+            { id: 73, type: "choice", category: "能源與燃料", text: "可以提供能量的來源，稱為什麼？", options: ["能源", "資源", "礦物", "養分"], answer: 0, hint: "例如太陽、水、風和燃料。" },
+            { id: 74, type: "tf", category: "能源與燃料", text: "生活中常見的能源包含太陽、水、風和燃料。", options: ["對", "錯"], answer: 0, hint: "這些都可以提供我們生活需要的能量。" },
+            { id: 75, type: "choice", category: "能源與燃料", text: "經由「燃燒」產生能量的能源，稱為什麼？", options: ["水力", "風力", "燃料", "太陽能"], answer: 2, hint: "要點火燃燒的東西。" },
+            { id: 76, type: "tf", category: "能源與燃料", text: "汽油、液化石油氣、木炭和天然氣，都屬於燃料。", options: ["對", "錯"], answer: 0, hint: "這些東西點火燃燒後會產生光和熱。" },
+            { id: 77, type: "choice", category: "能源與燃料", text: "太陽能熱水器是利用哪一種能源將水加熱？", options: ["太陽", "天然氣", "木炭", "風"], answer: 0, hint: "裝在屋頂上，靠日光加熱的機器。" },
+            { id: 78, type: "tf", category: "能源與燃料", text: "流水產生的能量可以推動水車或推動泛舟，這是水力能源的應用。", options: ["對", "錯"], answer: 0, hint: "利用水流的『動能』來做事。" },
+            { id: 79, type: "choice", category: "能源與燃料", text: "風產生的能量可以做什麼？", options: ["煮熟食物", "推動帆船或風車", "讓電燈發光發熱", "把水加熱"], answer: 1, hint: "風吹過去會帶動東西轉轉轉。" },
+            { id: 80, type: "tf", category: "能源與燃料", text: "汽油燃燒產生的能量，可以推動汽車前進。", options: ["對", "錯"], answer: 0, hint: "汽車去加油站加的燃料就是汽油。" },
+            { id: 81, type: "choice", category: "能源與燃料", text: "中秋節烤肉時，最常使用哪一種「燃料」來烤熟食物？", options: ["天然氣", "汽油", "木炭", "風力"], answer: 2, hint: "黑黑的，燃燒後會變紅紅的熱源。" },
+            { id: 82, type: "tf", category: "能源與燃料", text: "家裡瓦斯爐煮菜用的「液化石油氣」，燃燒後可以產生熱能。", options: ["對", "錯"], answer: 0, hint: "桶裝瓦斯裡面裝的就是液化石油氣。" },
+            { id: 83, type: "choice", category: "能源與燃料", text: "天然氣燃燒產生的能量，可以用來做什麼？", options: ["讓風車轉動", "加熱水洗澡", "讓帆船前進", "讓水黽在水上浮起"], answer: 1, hint: "管線送到家裡的瓦斯(天然氣)，通常用來煮飯或洗熱水澡。" },
+            { id: 84, type: "tf", category: "能源與燃料", text: "天然氣、汽油和木炭，都不需要點火燃燒就能產生巨大的熱能。", options: ["錯", "對"], answer: 0, hint: "「燃料」的定義就是必須經過『燃燒』才能釋放能量。" },
+            { id: 85, type: "choice", category: "能源與燃料", text: "下列哪一個「不是」燃料？", options: ["木炭", "陽光", "汽油", "液化石油氣"], answer: 1, hint: "它是一種能源，但不需要人類去點火燃燒它。" },
+
+            // --- 自然資源與環保 (15題) ---
+            { id: 86, type: "choice", category: "自然資源", text: "自然環境中存在可以利用的物質或能源，稱為什麼？", options: ["人造資源", "自然資源", "太空資源", "魔法資源"], answer: 1, hint: "大自然送給我們的禮物。" },
+            { id: 87, type: "tf", category: "自然資源", text: "紙製品是由植物製成，塑膠製品是由石油製成，這些原料都取自於大自然。", options: ["對", "錯"], answer: 0, hint: "追根究底，所有東西的原料都來自地球。" },
+            { id: 88, type: "choice", category: "自然資源", text: "動植物資源在合理使用的情況下，可以生生不息。如果「過度使用」會造成什麼後果？", options: ["資源會變更多", "沒有影響", "自然資源匱乏(不夠用)", "植物長得更快"], answer: 2, hint: "如果砍樹比種樹快，樹林就會消失。" },
+            { id: 89, type: "tf", category: "自然資源", text: "石油在生活中有許多用途，可以製成雨衣、水壺等塑膠製品。", options: ["對", "錯"], answer: 0, hint: "塑膠是石油提煉出來的副產品喔。" },
+            { id: 90, type: "choice", category: "自然資源", text: "石油和地球上大部分的自然資源數量是有限的，所以我們應該？", options: ["盡量浪費", "隨便亂用", "須珍惜使用", "全部挖光光"], answer: 2, hint: "用完就沒了，要省著點用。" },
+            { id: 91, type: "tf", category: "自然資源", text: "大量使用塑膠用品，會造成塑膠垃圾汙染環境。", options: ["對", "錯"], answer: 0, hint: "塑膠很難在自然界中分解。" },
+            { id: 92, type: "choice", category: "環保行動", text: "燃燒垃圾會造成哪一種環境影響？", options: ["水汙染", "空氣汙染", "地層下陷", "土石流"], answer: 1, hint: "會產生黑煙和有毒氣體跑到天空。" },
+            { id: 93, type: "tf", category: "環保行動", text: "超抽地下水會導致地層下陷。", options: ["對", "錯"], answer: 0, hint: "底下的水被抽光，土地就失去支撐凹下去了。" },
+            { id: 94, type: "choice", category: "環保行動", text: "過度捕撈海洋魚類，會造成什麼後果？", options: ["海中魚變少", "魚會變聰明", "海水變甜", "沒有影響"], answer: 0, hint: "小魚還沒長大就被抓光，以後就沒魚吃了。" },
+            { id: 95, type: "tf", category: "環保行動", text: "有限度、有規畫的開發來取得資源，可以減少對環境的破壞。", options: ["對", "錯"], answer: 0, hint: "人類需要資源，但要計畫好才不會破壞大自然。" },
+            { id: 96, type: "choice", category: "環保行動", text: "為了節約能源、減少汙染，我們出門可以多做什麼環保行動？", options: ["自己開汽車", "多搭乘大眾運輸工具", "搭飛機", "買兩台機車"], answer: 1, hint: "很多人一起搭同一台公車或捷運，最省油。" },
+            { id: 97, type: "tf", category: "環保行動", text: "自備水壺、餐具及環保袋，可以減少垃圾產生。", options: ["對", "錯"], answer: 0, hint: "不要用一次性的免洗餐具和塑膠袋。" },
+            { id: 98, type: "choice", category: "環保行動", text: "利用洗米水來澆花，這是哪一種環保行動的好處？", options: ["節省電力", "節省紙張", "節省水資源", "資源回收"], answer: 2, hint: "把用過的水拿來做其他事，不浪費水。" },
+            { id: 99, type: "tf", category: "環保行動", text: "隨手關燈可以節約用電。", options: ["對", "錯"], answer: 0, hint: "離開房間就把電燈關掉。" },
+            { id: 100, type: "choice", category: "環保行動", text: "選購有省水、節能或環保標章等的產品，主要益處是什麼？", options: ["比較便宜", "比較好看", "節約能源", "速度比較快"], answer: 2, hint: "這些家電在設計時就特別注重不浪費電或水。" }
+        ];
+
+        let gameState = {
+            punchedCells: 0,
+            correctAnswers: 0,
+            hintsUsed: 0,
+            score: 0,
+            currentQuestionIndex: -1,
+            selectedOptionIndex: -1,
+            isHintRevealed: false,
+            answeredQuestions: new Set(),
+            wrongCategories: {} // 記錄錯題的分類
+        };
+
+        // Review Summaries Database (四年級專屬重點整理)
+        const reviewSummaries = {
+            "昆蟲特徵": `
+                <div class="mb-2"><span class="text-lg font-bold text-teal-700">🦋 昆蟲在哪裡？</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-red-600">兩大特徵</span>：身體分為<strong class="text-red-500">頭部、胸部、腹部</strong>；胸部長有<strong class="text-red-500">六隻腳</strong>。</li>
+                    <li><span class="font-bold text-blue-600">觸角位置</span>：昆蟲的觸角長在最前面的「頭部」。</li>
+                    <li><span class="font-bold text-green-600">觀察位置</span>：要描述昆蟲位置，必須找一個明顯且<span class="bg-teal-100 text-teal-800 px-1 rounded">固定的物體</span>當作參考體，並說出方位和距離。</li>
+                </ul>
+            `,
+            "昆蟲構造": `
+                <div class="mb-2"><span class="text-lg font-bold text-orange-700">🔍 昆蟲的特殊構造</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-blue-600">吃東西的口器</span>：蝴蝶是<strong class="text-blue-500">吸管狀口器</strong>吸花蜜；鍬形蟲是<strong class="text-blue-500">咀嚼式口器</strong>咬碎食物。</li>
+                    <li><span class="font-bold text-green-600">特殊的腳</span>：螳螂前腳像<strong class="text-green-600">鐮刀</strong>(捕食)；蚱蜢後腳粗壯(跳躍)；龍蝨後腳扁平多毛(游泳)。</li>
+                    <li><span class="font-bold text-red-600">求偶與防禦</span>：獨角仙雄蟲用角打鬥爭奪地盤；螽斯摩擦<strong class="text-red-500">後腳與翅膀</strong>發聲求偶；螢火蟲<strong class="text-red-500">腹部發光</strong>求偶。</li>
+                    <li><span class="font-bold text-purple-600">保護色與偽裝</span>：竹節蟲像樹枝；枯葉蝶像枯葉；葉脩像綠葉；扁椿象像樹皮。</li>
+                </ul>
+            `,
+            "昆蟲成長": `
+                <div class="mb-2"><span class="text-lg font-bold text-pink-700">🔄 昆蟲的變態(成長過程)</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-pink-600">完全變態</span>：經過 <strong class="text-red-500">卵 &rarr; 幼蟲 &rarr; 蛹 &rarr; 成蟲</strong> 四個階段。幼蟲和成蟲長得很不一樣。(例：獨角仙、臺灣紋白蝶)</li>
+                    <li><span class="font-bold text-blue-600">不完全變態</span>：經過 <strong class="text-blue-500">卵 &rarr; 若蟲 &rarr; 成蟲</strong> 三個階段。沒有蛹期，若蟲和成蟲長得很像。(例：蟋蟀、棉桿竹節蟲)</li>
+                </ul>
+            `,
+            "昆蟲與人類": `
+                <div class="mb-2"><span class="text-lg font-bold text-indigo-700">🤝 昆蟲重要嗎？</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-blue-600">益處</span>：蜜蜂幫植物<span class="bg-indigo-100 px-1 rounded">傳播花粉</span>；糞金龜分解動物排泄物；蠶寶寶提供衣服原料；給人類發明靈感(仿生)。</li>
+                    <li><span class="font-bold text-red-600">害處</span>：啃食農作物；蚊子傳播疾病。</li>
+                    <li><span class="font-bold text-green-600">生態危機</span>：大量砍樹和過度使用農藥，會破壞棲地讓昆蟲面臨生存危機，並影響整個大自然的食物鏈。</li>
+                </ul>
+            `,
+            "能量種類": `
+                <div class="mb-2"><span class="text-lg font-bold text-yellow-700">⚡ 能量重要嗎？</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-yellow-600">基本概念</span>：能讓物體運作或改變的能力叫「能量」。它看不見、摸不到、沒重量。<strong class="text-red-500">太陽</strong>是地球主要能量來源。</li>
+                    <li><span class="font-bold text-orange-600">光能與熱能</span>：太陽的光能讓植物生長、白天明亮；熱能讓冰淇淋融化。</li>
+                    <li><span class="font-bold text-blue-600">動能與聲能</span>：揮動球棒擊飛棒球、風吹風箏是<strong class="text-blue-500">動能</strong>；講話讓毛根振動是<strong class="text-purple-500">聲能</strong>。</li>
+                </ul>
+            `,
+            "能源與燃料": `
+                <div class="mb-2"><span class="text-lg font-bold text-red-700">🔥 認識能源與燃料</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-blue-600">自然能源</span>：<strong class="text-blue-500">水力</strong>可以推動水車泛舟；<strong class="text-teal-500">風力</strong>可以推動帆船風車；<strong class="text-red-500">太陽能</strong>可以把水加熱。</li>
+                    <li><span class="font-bold text-red-600">燃料</span>：必須經過<span class="bg-red-100 text-red-800 px-1 rounded">燃燒</span>產生能量的能源。</li>
+                    <li><span class="font-bold text-purple-600">燃料種類</span>：<strong class="text-gray-700">汽油</strong>(推動汽車)、<strong class="text-yellow-700">液化石油氣</strong>(煮熟食物)、<strong class="text-black">木炭</strong>(烤熟食物)、<strong class="text-blue-400">天然氣</strong>(加熱洗澡水)。</li>
+                </ul>
+            `,
+            "自然資源": `
+                <div class="mb-2"><span class="text-lg font-bold text-blue-700">🌍 自然資源的運用</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-blue-600">資源來源</span>：所有物品都取自大自然。紙是由植物製成；<strong class="text-blue-700">塑膠製品是由「石油」製成</strong>。</li>
+                    <li><span class="font-bold text-green-600">動植物資源</span>：合理使用可以生生不息；過度使用會造成自然資源匱乏。</li>
+                    <li><span class="font-bold text-red-600">有限資源</span>：石油可以用來做雨衣、水壺、汽油等，但數量<strong class="text-red-500 border-b-2 border-red-300">非常有限，須珍惜使用</strong>。</li>
+                </ul>
+            `,
+            "環保行動": `
+                <div class="mb-2"><span class="text-lg font-bold text-green-700">♻️ 開發影響與環保行動</span></div>
+                <ul class="list-disc pl-5 space-y-2 text-gray-700">
+                    <li><span class="font-bold text-red-600">破壞環境</span>：
+                        <ul class="list-circle pl-5 mt-1 text-sm text-gray-600">
+                            <li>大量使用塑膠 &rarr; 塑膠垃圾汙染</li>
+                            <li>燃燒垃圾 &rarr; 空氣汙染</li>
+                            <li>超抽地下水 &rarr; 地層下陷</li>
+                            <li>過度捕撈 &rarr; 海中魚變少</li>
+                        </ul>
+                    </li>
+                    <li><span class="font-bold text-green-600">環保益處</span>：搭大眾運輸(節約能源/少汙染)、自備餐具(減少垃圾)、洗米水澆花(節省水資源)、隨手關燈(節約用電)。</li>
+                </ul>
+            `
+        };
+
+        // DOM Elements
+        const gridContainer = document.getElementById('game-grid');
+        const progressCount = document.getElementById('progress-count');
+        const scoreDisplay = document.getElementById('score-display');
+        const modal = document.getElementById('question-modal');
+        const qNumber = document.getElementById('q-number');
+        const qCategory = document.getElementById('q-category');
+        const qText = document.getElementById('q-text');
+        const qOptionsContainer = document.getElementById('q-options');
+        const btnSubmit = document.getElementById('btn-submit');
+        const btnHint = document.getElementById('btn-hint');
+        const hintContainer = document.getElementById('hint-container');
+        const hintText = document.getElementById('hint-text');
+        
+        const feedbackOverlay = document.getElementById('feedback-overlay');
+        const feedbackIcon = document.getElementById('feedback-icon');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackDesc = document.getElementById('feedback-desc');
+        const btnCloseModal = document.getElementById('btn-close-modal');
+        
+        const reportModal = document.getElementById('report-modal');
+
+        // Shuffle all 100 questions and pick exactly 40 for the grid
+        const shuffledQuestions = [...questionsData].sort(() => Math.random() - 0.5).slice(0, 40);
+
+        function initGrid() {
+            for (let i = 0; i < 40; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'punch-cell';
+                cell.textContent = i + 1;
+                cell.dataset.index = i;
+                
+                cell.addEventListener('click', () => openQuestion(i, cell));
+                gridContainer.appendChild(cell);
+            }
+        }
+
+        function openQuestion(index, cellElement) {
+            if (gameState.answeredQuestions.has(index)) return; // Already answered
+
+            const qData = shuffledQuestions[index];
+            gameState.currentQuestionIndex = index;
+            gameState.selectedOptionIndex = -1;
+            gameState.isHintRevealed = false;
+            gameState.currentCell = cellElement;
+
+            // Reset UI
+            hintContainer.style.display = 'none';
+            btnHint.style.display = 'flex';
+            feedbackOverlay.classList.add('hidden');
+            btnSubmit.disabled = true;
+
+            // Populate Data
+            qNumber.textContent = index + 1;
+            qCategory.textContent = qData.category;
+            qText.textContent = qData.text;
+            hintText.textContent = qData.hint;
+
+            // Populate Options
+            qOptionsContainer.innerHTML = '';
+            qData.options.forEach((optText, optIndex) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = optText;
+                btn.addEventListener('click', () => selectOption(optIndex, btn));
+                qOptionsContainer.appendChild(btn);
+            });
+
+            modal.style.display = 'block';
+        }
+
+        function selectOption(index, btnElement) {
+            gameState.selectedOptionIndex = index;
+            
+            // UI Update
+            const allOptions = qOptionsContainer.querySelectorAll('.option-btn');
+            allOptions.forEach(btn => btn.classList.remove('selected'));
+            btnElement.classList.add('selected');
+            
+            btnSubmit.disabled = false;
+        }
+
+        btnHint.addEventListener('click', () => {
+            if (!gameState.isHintRevealed) {
+                gameState.isHintRevealed = true;
+                gameState.hintsUsed++;
+                hintContainer.style.display = 'block';
+                btnHint.style.display = 'none';
+            }
+        });
+
+        btnSubmit.addEventListener('click', () => {
+            const qData = shuffledQuestions[gameState.currentQuestionIndex];
+            const isCorrect = gameState.selectedOptionIndex === qData.answer;
+            
+            gameState.answeredQuestions.add(gameState.currentQuestionIndex);
+            gameState.punchedCells++;
+            
+            // Calculate Score (Base 10, -5 if hint used)
+            let earnedScore = 0;
+
+            if (isCorrect) {
+                gameState.correctAnswers++;
+                earnedScore = gameState.isHintRevealed ? 5 : 10;
+                gameState.score += earnedScore;
+                
+                feedbackIcon.textContent = "🌟";
+                feedbackTitle.textContent = "答對了！太棒了！";
+                feedbackTitle.className = "text-2xl font-bold mb-2 text-teal-600";
+                feedbackDesc.textContent = `獲得 ${earnedScore} 分！繼續保持！`;
+                
+                gameState.currentCell.classList.add('punched');
+            } else {
+                // 記錄答錯的分類
+                gameState.wrongCategories[qData.category] = (gameState.wrongCategories[qData.category] || 0) + 1;
+
+                feedbackIcon.textContent = "💦";
+                feedbackTitle.textContent = "哎呀，答錯了！";
+                feedbackTitle.className = "text-2xl font-bold mb-2 text-red-600";
+                feedbackDesc.textContent = `正確答案是：「${qData.options[qData.answer]}」。別灰心，記起來下次就會了！`;
+                
+                gameState.currentCell.classList.add('punched', 'wrong');
+            }
+
+            // Update Header Stats
+            progressCount.textContent = gameState.punchedCells;
+            scoreDisplay.textContent = gameState.score;
+            gameState.currentCell.textContent = ""; // remove number
+
+            // Show feedback overlay
+            feedbackOverlay.classList.remove('hidden');
+        });
+
+        btnCloseModal.addEventListener('click', () => {
+            modal.style.display = 'none';
+            
+            if (gameState.punchedCells === 40) {
+                showFinalReport();
+            }
+        });
+
+        function showFinalReport() {
+            document.getElementById('report-correct').textContent = gameState.correctAnswers;
+            document.getElementById('report-hints').textContent = gameState.hintsUsed;
+            document.getElementById('report-score').textContent = gameState.score;
+            
+            // 處理迷思概念與重點整理
+            const weaknessSection = document.getElementById('weakness-section');
+            const weaknessList = document.getElementById('weakness-list');
+            const reviewContent = document.getElementById('review-content');
+            
+            weaknessList.innerHTML = '';
+            reviewContent.innerHTML = '';
+            
+            // 移除原本預設的內距與底色，改由內部子元素控制
+            reviewContent.className = "space-y-4 mt-4"; 
+
+            // 找出錯最多次的分類
+            const wrongTopics = Object.keys(gameState.wrongCategories).sort((a, b) => gameState.wrongCategories[b] - gameState.wrongCategories[a]);
+
+            if (wrongTopics.length > 0) {
+                // 顯示迷思概念區塊
+                weaknessSection.classList.remove('hidden');
+                wrongTopics.forEach(topic => {
+                    const li = document.createElement('li');
+                    li.textContent = `${topic} (答錯 ${gameState.wrongCategories[topic]} 題)`;
+                    weaknessList.appendChild(li);
+                    
+                    // 將對應的重點整理加入複習區
+                    let reviewText = "";
+                    for (const key in reviewSummaries) {
+                        if (topic.includes(key) || key.includes(topic)) {
+                            reviewText = reviewSummaries[key];
+                            break;
+                        }
+                    }
+                    if(reviewText) {
+                        const card = document.createElement('div');
+                        // 給予每個重點區塊漂亮的卡片外觀
+                        card.className = "bg-white border-l-4 border-teal-500 rounded-r-lg shadow-sm p-5";
+                        card.innerHTML = reviewText;
+                        reviewContent.appendChild(card);
+                    }
+                });
+                
+                // 如果錯的類型比較少，補足一些核心重點給他看
+                if (wrongTopics.length < 3) {
+                    const extraP1 = document.createElement('div');
+                    extraP1.className = "bg-gray-50 border-l-4 border-blue-400 rounded-r-lg shadow-sm p-5 opacity-90";
+                    extraP1.innerHTML = reviewSummaries["昆蟲特徵"];
+                    
+                    const extraP2 = document.createElement('div');
+                    extraP2.className = "bg-gray-50 border-l-4 border-yellow-400 rounded-r-lg shadow-sm p-5 opacity-90";
+                    extraP2.innerHTML = reviewSummaries["能量種類"];
+                    
+                    const div = document.createElement('div');
+                    div.className = "mt-6 pt-4 border-t-2 border-dashed border-gray-300";
+                    div.innerHTML = "<h4 class='text-lg font-bold text-teal-600 mb-4 flex items-center gap-2'><svg xmlns='http://www.w3.org/2000/svg' class='h-5 w-5' viewBox='0 0 20 20' fill='currentColor'><path fill-rule='evenodd' d='M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z' clip-rule='evenodd' /></svg> 其他核心觀念複習：</h4>";
+                    
+                    const extraContainer = document.createElement('div');
+                    extraContainer.className = "space-y-4";
+                    // 避免重複加入
+                    if(!wrongTopics.some(t => t.includes("昆蟲"))) { extraContainer.appendChild(extraP1); }
+                    if(!wrongTopics.some(t => t.includes("能量") || t.includes("能源"))) { extraContainer.appendChild(extraP2); }
+                    
+                    if(extraContainer.childNodes.length > 0) { 
+                        div.appendChild(extraContainer);
+                        reviewContent.appendChild(div); 
+                    }
+                }
+
+            } else {
+                // 全部答對的情況
+                weaknessSection.classList.add('hidden');
+                reviewContent.innerHTML = `
+                    <div class="text-center py-4">
+                        <span class="text-4xl mb-2 block">🏆</span>
+                        <p class="text-lg font-bold text-teal-700">太完美了！你完全沒有迷思概念！</p>
+                        <p class="text-sm mt-2">你已經充分掌握了四年級自然科學「昆蟲與環境」及「能量與自然資源」的所有重點，簡直是科學小天才！</p>
+                    </div>
+                `;
+            }
+
+            let msg = "";
+            if (gameState.score >= 350) {
+                msg = "太強了！你是名副其實的「自然科學大師」！💯";
+            } else if (gameState.score >= 250) {
+                msg = "很不錯喔！你已經具備「自然探險家」的實力了！🌟";
+            } else {
+                msg = "繼續加油！多複習重點，下次一定可以挑戰更高分！💪";
+            }
+            document.getElementById('report-message').textContent = msg;
+            
+            reportModal.style.display = 'block';
+        }
+
+        // Start Game
+        window.onload = initGrid;
+
+    </script>
+</body>
+</html>
